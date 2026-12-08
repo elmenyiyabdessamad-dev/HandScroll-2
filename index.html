@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HandScroll</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101820;color:white;
+ font-family:Arial;text-align:center;padding:18px
+}
+h1{color:#75d69b}
+button{
+ background:#28a86b;color:white;border:0;
+ padding:15px 25px;border-radius:12px;
+ font-size:17px;margin:12px
+}
+video{
+ width:100%;max-width:400px;
+ border-radius:15px;transform:scaleX(-1);
+ background:#222
+}
+#status{color:#75d69b;margin:15px}
+#scrollBox{
+ height:330px;overflow-y:auto;
+ background:#1c2935;border-radius:15px;
+ padding:15px;text-align:center
+}
+.item{
+ background:#304355;margin:12px 0;
+ padding:30px;border-radius:12px;font-size:20px
+}
+</style>
+</head>
+<body>
+
+<h1>HandScroll</h1>
+<p>تحكم في التمرير بحركة يدك</p>
+
+<button id="start">تشغيل الكاميرا</button>
+<p id="status">التطبيق جاهز</p>
+
+<video id="video" autoplay playsinline muted></video>
+
+<h3>منطقة التجربة</h3>
+<p>ارفع إصبع السبابة وحده وحرك يدك للأعلى والأسفل</p>
+
+<div id="scrollBox">
+<div class="item">مرحبا بك في HandScroll</div>
+<div class="item">التجربة رقم 1</div>
+<div class="item">التجربة رقم 2</div>
+<div class="item">التجربة رقم 3</div>
+<div class="item">التجربة رقم 4</div>
+<div class="item">التجربة رقم 5</div>
+<div class="item">التجربة رقم 6</div>
+<div class="item">التجربة رقم 7</div>
+<div class="item">التجربة رقم 8</div>
+</div>
+
+<script type="module">
+import {
+ FilesetResolver,
+ HandLandmarker
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const video = document.getElementById("video");
+const status = document.getElementById("status");
+const start = document.getElementById("start");
+const box = document.getElementById("scrollBox");
+
+let detector;
+let lastY = null;
+let running = false;
+
+start.addEventListener("click", async () => {
+ try {
+   start.disabled = true;
+   status.textContent = "جاري تحميل نظام التعرف على اليد...";
+
+   const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+   );
+
+   detector = await HandLandmarker.createFromOptions(vision,{
+    baseOptions:{
+     modelAssetPath:
+     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+     delegate:"GPU"
+    },
+    runningMode:"VIDEO",
+    numHands:1
+   });
+
+   const stream = await navigator.mediaDevices.getUserMedia({
+    video:{facingMode:"user"},
+    audio:false
+   });
+
+   video.srcObject = stream;
+   await video.play();
+
+   running = true;
+   status.textContent = "الكاميرا تعمل - ارفع السبابة";
+   detect();
+
+ } catch(error) {
+   status.textContent = "خطأ: " + error.message;
+   start.disabled = false;
+   console.error(error);
+ }
+});
+
+function detect(){
+ if(!running) return;
+
+ if(video.readyState >= 2){
+  const result = detector.detectForVideo(video,performance.now());
+
+  if(result.landmarks.length > 0){
+   const hand = result.landmarks[0];
+
+   const indexUp = hand[8].y < hand[6].y;
+   const middleDown = hand[12].y > hand[10].y;
+   const ringDown = hand[16].y > hand[14].y;
+   const pinkyDown = hand[20].y > hand[18].y;
+
+   if(indexUp && middleDown && ringDown && pinkyDown){
+    const y = hand[8].y;
+
+    if(lastY !== null){
+     const difference = y - lastY;
+
+     if(Math.abs(difference) > 0.003){
+      box.scrollTop += -difference * 1200;
+     }
+    }
+
+    lastY = y;
+    status.textContent = "تم التعرف على اليد ✓";
+   } else {
+    lastY = null;
+    status.textContent = "ارفع إصبع السبابة وحده";
+   }
+  } else {
+   lastY = null;
+   status.textContent = "لم يتم العثور على اليد";
+  }
+ }
+
+ requestAnimationFrame(detect);
+}
+</script>
+</body>
+</html>
