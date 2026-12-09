@@ -1,5 +1,5 @@
 {
-  "background_color": "#b61313",
+  "background_color": "#1e1e2e",
   "dir": "rtl",
   "display": "standalone",
   "name": "HandScroll",
@@ -7,7 +7,7 @@
   "scope": "/",
   "short_name": "HandScroll",
   "start_url": "/",
-  "theme_color": "#305bcd",
+  "theme_color": "#703bd6",
   "categories": [
     "photo"
   ],
